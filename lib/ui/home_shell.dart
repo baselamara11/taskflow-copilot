@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'settings_screen.dart';
 import 'sources_screen.dart';
 import 'tasks_page.dart';
 
@@ -20,7 +21,7 @@ class _HomeShellState extends State<HomeShell> {
     final pages = <Widget>[
       const TasksPage(),
       const SourcesScreen(),
-      const _PlaceholderPage(title: 'הגדרות', icon: Icons.settings_outlined),
+      const SettingsScreen(),
     ];
 
     return Scaffold(
@@ -33,30 +34,6 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(icon: Icon(Icons.sync_alt), label: 'מקורות'),
           NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'הגדרות'),
         ],
-      ),
-    );
-  }
-}
-
-class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage({required this.title, required this.icon});
-
-  final String title;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: Colors.grey),
-            const SizedBox(height: 12),
-            const Text('המסך בבנייה'),
-          ],
-        ),
       ),
     );
   }

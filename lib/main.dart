@@ -1,17 +1,26 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
-import 'data/local_task_repository.dart';
-import 'data/source_repository.dart';
-import 'state/source_store.dart';
-import 'state/task_store.dart';
+import 'firebase_options.dart';
+import 'services/auth_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
-  final store = TaskStore(LocalTaskRepository(prefs));
-  final sources = SourceStore(LocalSourceRepository(prefs), store);
-  await Future.wait([store.load(), sources.load()]);
-  runApp(TaskFlowApp(store: store, sources: sources));
+
+  AuthService? auth;
+  FirebaseFirestore? db;
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    db = FirebaseFirestore.instance;
+    auth = AuthService(db: db);
+  } catch (e) {
+    // Firebase not configured or unreachable: the app still runs in demo mode.
+    debugPrint('Firebase unavailable, demo mode only: $e');
+  }
+
+  runApp(TaskFlowApp(prefs: prefs, auth: auth, db: db));
 }
