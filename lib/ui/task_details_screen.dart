@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../logic/draft_generator.dart';
 import '../logic/task_state_machine.dart';
 import '../models/task.dart';
 import '../state/task_store.dart';
+import 'draft_screen.dart';
 import 'format.dart';
 import 'widgets/status_chip.dart';
 
@@ -61,6 +63,10 @@ class TaskDetailsScreen extends StatelessWidget {
           const SizedBox(height: 4),
           Text(task.description.isEmpty ? 'אין תיאור' : task.description),
           const SizedBox(height: 24),
+          if (task.isOpen && task.category == TaskCategory.preparable) ...[
+            _PrepAction(task: task),
+            const SizedBox(height: 10),
+          ],
           _StatusActions(task: task),
         ],
       ),
@@ -210,6 +216,48 @@ class _EstimatesCard extends StatelessWidget {
   }
 
   static String _hours(double h) => h == h.roundToDouble() ? h.toInt().toString() : h.toStringAsFixed(1);
+}
+
+/// "הכן טיוטה" / "פתח טיוטה" (FR-11). The button locks while generating.
+class _PrepAction extends StatefulWidget {
+  const _PrepAction({required this.task});
+
+  final Task task;
+
+  @override
+  State<_PrepAction> createState() => _PrepActionState();
+}
+
+class _PrepActionState extends State<_PrepAction> {
+  bool _busy = false;
+
+  Future<void> _prepare() async {
+    final store = TaskStoreScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await store.generateDraft(widget.task.id, DraftGenerator.defaultKind(widget.task));
+      if (mounted) await DraftScreen.open(context, widget.task.id);
+    } on DraftGenerationException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasDraft = widget.task.draft != null;
+    return FilledButton.tonalIcon(
+      key: const Key('prepare'),
+      onPressed: _busy ? null : (hasDraft ? () => DraftScreen.open(context, widget.task.id) : _prepare),
+      icon: _busy
+          ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+          : Icon(hasDraft ? Icons.description_outlined : Icons.auto_awesome),
+      label: Text(hasDraft ? 'פתח טיוטה (${widget.task.draft!.kind.label})' : 'הכן טיוטה'),
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+    );
+  }
 }
 
 class _StatusActions extends StatelessWidget {

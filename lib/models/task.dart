@@ -2,6 +2,10 @@
 /// converted into this one structure.
 library;
 
+import 'draft.dart';
+
+export 'draft.dart';
+
 /// The five task statuses of FR-15 (PRD 9.3, table 11.1 code values).
 enum TaskStatus {
   detected('זוהה'),
@@ -59,6 +63,7 @@ class Task {
     this.needsReview = false,
     this.ruleBased = false,
     this.userOverride = false,
+    this.draft,
     DateTime? createdAt,
     DateTime? updatedAt,
   })  : assert(complexity >= 1 && complexity <= 5),
@@ -113,6 +118,9 @@ class Task {
   /// The user set the classification or estimates; sync never overrides them (FR-14).
   final bool userOverride;
 
+  /// The prep output of this task, at most one (ERD 1:1).
+  final Draft? draft;
+
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -135,6 +143,7 @@ class Task {
     bool? needsReview,
     bool? ruleBased,
     bool? userOverride,
+    Object? draft = _unset,
     String? sourceName,
     DateTime? updatedAt,
   }) {
@@ -157,6 +166,7 @@ class Task {
       needsReview: needsReview ?? this.needsReview,
       ruleBased: ruleBased ?? this.ruleBased,
       userOverride: userOverride ?? this.userOverride,
+      draft: identical(draft, _unset) ? this.draft : draft as Draft?,
       createdAt: createdAt,
       updatedAt: updatedAt ?? DateTime.now(),
     );
@@ -181,6 +191,7 @@ class Task {
         'needsReview': needsReview,
         'ruleBased': ruleBased,
         'userOverride': userOverride,
+        'draft': draft?.toJson(),
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
       };
@@ -210,6 +221,7 @@ class Task {
       needsReview: json['needsReview'] as bool? ?? false,
       ruleBased: json['ruleBased'] as bool? ?? false,
       userOverride: json['userOverride'] as bool? ?? false,
+      draft: json['draft'] == null ? null : Draft.fromJson((json['draft'] as Map).cast<String, dynamic>()),
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
     );

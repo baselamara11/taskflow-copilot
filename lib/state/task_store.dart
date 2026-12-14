@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../data/task_repository.dart';
+import '../logic/draft_generator.dart';
 import '../logic/task_pipeline.dart';
 import '../logic/task_state_machine.dart';
 import '../models/task.dart';
@@ -64,12 +65,65 @@ class TaskStore extends ChangeNotifier {
     var next = task.copyWith(category: category, userOverride: true, needsReview: false);
     if (category == TaskCategory.manual &&
         TaskStateMachine.canTransition(next.status, TaskStatus.manualRequired)) {
-      next = TaskStateMachine.transition(next, TaskStatus.manualRequired);
+      // PRD 9.3: "draft ready" -> "manual required" when the classification changes.
+      next = TaskStateMachine.transition(next.copyWith(draft: null), TaskStatus.manualRequired);
+    } else if (category == TaskCategory.preparable &&
+        TaskStateMachine.canTransition(next.status, TaskStatus.draftReady)) {
+      // PRD 9.3: "manual required" -> "draft ready" once a prep output is created.
+      final draft = DraftGenerator.build(next, DraftGenerator.defaultKind(next));
+      next = TaskStateMachine.transition(next.copyWith(draft: draft), TaskStatus.draftReady);
     }
     _tasks[id] = next;
     notifyListeners();
     await _repository.saveTask(next);
     return next;
+  }
+
+  // ---- Prep outputs and human review (FR-11 – FR-13) ----
+
+  /// Creates or regenerates the prep output of [kind]. From "awaiting approval"
+  /// this is the "regenerate" arrow back to "draft ready" (PRD 9.3).
+  Future<Task> generateDraft(String id, DraftKind kind, {DraftGenerator generator = const DraftGenerator()}) async {
+    final task = _tasks[id];
+    if (task == null) throw StateError('Unknown task $id');
+    final draft = await generator.generate(task, kind);
+    final current = _tasks[id]!; // may have changed while generating
+    var next = current.copyWith(draft: draft);
+    if (current.status != TaskStatus.draftReady) {
+      next = TaskStateMachine.transition(next, TaskStatus.draftReady);
+    }
+    _tasks[id] = next;
+    notifyListeners();
+    await _repository.saveTask(next);
+    return next;
+  }
+
+  /// Saves edits to the draft text or the ticked verify points (no status change).
+  Future<void> saveDraftEdits(String id, {String? content, List<bool>? verified}) async {
+    final task = _tasks[id];
+    if (task?.draft == null) return;
+    await updateTask(task!.copyWith(draft: task.draft!.copyWith(content: content, verified: verified)));
+  }
+
+  /// US-6: approve (with or without edits) -> "awaiting approval"; the "not approved" label goes away.
+  Future<void> approveDraft(String id, {String? content}) async {
+    final task = _tasks[id];
+    if (task?.draft == null) throw StateError('No draft to approve');
+    final approved = task!.copyWith(draft: task.draft!.copyWith(content: content, approved: true));
+    final next = TaskStateMachine.transition(approved, TaskStatus.awaitingApproval);
+    _tasks[id] = next;
+    notifyListeners();
+    await _repository.saveTask(next);
+  }
+
+  /// Reject the draft -> "manual required"; the draft is discarded.
+  Future<void> rejectDraft(String id) async {
+    final task = _tasks[id];
+    if (task == null) throw StateError('Unknown task $id');
+    final next = TaskStateMachine.transition(task.copyWith(draft: null), TaskStatus.manualRequired);
+    _tasks[id] = next;
+    notifyListeners();
+    await _repository.saveTask(next);
   }
 
   /// FR-9: the user corrects complexity and / or estimated hours.
