@@ -41,6 +41,15 @@ class TaskStore extends ChangeNotifier {
     await _repository.saveTask(task);
   }
 
+  /// Adds several new tasks at once (demo data, bulk entry).
+  Future<void> addTasks(List<Task> tasks) async {
+    for (final t in tasks) {
+      _tasks[t.id] = t;
+    }
+    notifyListeners();
+    await _repository.saveTasks(tasks);
+  }
+
   /// Saves edits that do not change the status (title, complexity, ...).
   Future<void> updateTask(Task task) async {
     final current = _tasks[task.id];

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'main_screen.dart';
 import 'settings_screen.dart';
 import 'sources_screen.dart';
-import 'tasks_page.dart';
 
 /// Bottom navigation shell (PRD 10: Tasks, Sources, Settings).
 /// The week view (FR-22) is planned for a later sprint.
@@ -19,7 +19,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      const TasksPage(),
+      MainScreen(onOpenSources: () => setState(() => _index = 1)),
       const SourcesScreen(),
       const SettingsScreen(),
     ];
