@@ -8,6 +8,7 @@ import '../models/task.dart';
 import '../state/source_store.dart';
 import '../state/task_store.dart';
 import 'add_task_screen.dart';
+import 'task_details_screen.dart';
 import 'widgets/task_card.dart';
 
 /// S3 — the main screen: every open task sorted by urgency (FR-16),
@@ -159,7 +160,7 @@ class _MainScreenState extends State<MainScreen> {
             direction: t.isOpen ? DismissDirection.horizontal : DismissDirection.none,
             confirmDismiss: (_) => _complete(t),
             background: const _SwipeBackground(),
-            child: TaskCard(task: t, now: now),
+            child: TaskCard(task: t, now: now, onTap: () => TaskDetailsScreen.open(context, t.id)),
           ),
         ),
     ];

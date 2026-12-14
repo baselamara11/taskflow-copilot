@@ -56,6 +56,9 @@ class Task {
     this.confidence,
     this.reason,
     this.deadlineUpdated = false,
+    this.needsReview = false,
+    this.ruleBased = false,
+    this.userOverride = false,
     DateTime? createdAt,
     DateTime? updatedAt,
   })  : assert(complexity >= 1 && complexity <= 5),
@@ -101,6 +104,15 @@ class Task {
   /// True when the deadline changed in the source after the first import (FR-7, "עודכן").
   final bool deadlineUpdated;
 
+  /// "לבדיקה": low confidence (< 0.6) or not enough text to classify (FR-10).
+  final bool needsReview;
+
+  /// Classified by the fixed keyword rules (PRD 11.4 fallback), not by the language model.
+  final bool ruleBased;
+
+  /// The user set the classification or estimates; sync never overrides them (FR-14).
+  final bool userOverride;
+
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -120,6 +132,9 @@ class Task {
     Object? confidence = _unset,
     Object? reason = _unset,
     bool? deadlineUpdated,
+    bool? needsReview,
+    bool? ruleBased,
+    bool? userOverride,
     String? sourceName,
     DateTime? updatedAt,
   }) {
@@ -139,6 +154,9 @@ class Task {
       confidence: identical(confidence, _unset) ? this.confidence : confidence as double?,
       reason: identical(reason, _unset) ? this.reason : reason as String?,
       deadlineUpdated: deadlineUpdated ?? this.deadlineUpdated,
+      needsReview: needsReview ?? this.needsReview,
+      ruleBased: ruleBased ?? this.ruleBased,
+      userOverride: userOverride ?? this.userOverride,
       createdAt: createdAt,
       updatedAt: updatedAt ?? DateTime.now(),
     );
@@ -160,6 +178,9 @@ class Task {
         'confidence': confidence,
         'reason': reason,
         'deadlineUpdated': deadlineUpdated,
+        'needsReview': needsReview,
+        'ruleBased': ruleBased,
+        'userOverride': userOverride,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
       };
@@ -186,6 +207,9 @@ class Task {
       confidence: (json['confidence'] as num?)?.toDouble(),
       reason: json['reason'] as String?,
       deadlineUpdated: json['deadlineUpdated'] as bool? ?? false,
+      needsReview: json['needsReview'] as bool? ?? false,
+      ruleBased: json['ruleBased'] as bool? ?? false,
+      userOverride: json['userOverride'] as bool? ?? false,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
     );

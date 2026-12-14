@@ -49,6 +49,14 @@ class TaskCard extends StatelessWidget {
                       runSpacing: 4,
                       children: [
                         StatusChip(task.status),
+                        if (task.category != null && task.isOpen)
+                          _Tag(
+                            text: task.category == TaskCategory.preparable ? 'ניתנת להכנה' : 'ידנית',
+                            icon: task.category == TaskCategory.preparable
+                                ? Icons.auto_awesome_outlined
+                                : Icons.person_outline,
+                          ),
+                        if (task.needsReview && task.isOpen) const _Tag(text: 'לבדיקה', icon: Icons.help_outline),
                         if (task.deadlineUpdated) const _Tag(text: 'עודכן', icon: Icons.update),
                       ],
                     ),

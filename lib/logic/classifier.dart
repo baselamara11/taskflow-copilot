@@ -1,0 +1,141 @@
+import 'dart:math';
+
+import '../models/task.dart';
+
+/// Output of the classifier (PRD 11.4, "what it returns").
+class ClassificationResult {
+  const ClassificationResult({
+    required this.category,
+    required this.complexity,
+    required this.estimatedHours,
+    required this.confidence,
+    required this.reason,
+    required this.needsReview,
+  });
+
+  final TaskCategory category;
+  final int complexity;
+  final double estimatedHours;
+  final double confidence;
+  final String reason;
+  final bool needsReview;
+}
+
+/// Anything that can classify a task. Sprint 1 uses [RuleBasedClassifier];
+/// the language-model classifier (behind Cloud Functions) plugs in here later.
+abstract class TaskClassifier {
+  ClassificationResult classify(String title, String description);
+}
+
+class _Rule {
+  const _Rule(this.stem, this.category, this.complexity);
+
+  /// Matched as a substring, so a stem like "פגיש" covers פגישה / פגישת.
+  final String stem;
+  final TaskCategory category;
+  final int complexity;
+}
+
+/// Keyword rules of PRD 11.4 ("when the AI is unavailable: classify by fixed rules").
+/// FR-8 category, FR-9 complexity + hours, FR-10 confidence with the 0.6 threshold.
+class RuleBasedClassifier implements TaskClassifier {
+  const RuleBasedClassifier();
+
+  static const double reviewThreshold = 0.6;
+
+  static const TaskCategory _p = TaskCategory.preparable;
+  static const TaskCategory _m = TaskCategory.manual;
+
+  static const List<_Rule> _rules = [
+    // Can be prepared in advance: written work, summaries, messages.
+    _Rule('פרויקט', _p, 5), _Rule('סמינריונ', _p, 5), _Rule('project', _p, 5),
+    _Rule('מטלה', _p, 4), _Rule('מטלת', _p, 4), _Rule('עבודה', _p, 4), _Rule('דוח', _p, 4), _Rule('דו"ח', _p, 4),
+    _Rule('הצעת', _p, 4), _Rule('מצגת', _p, 3), _Rule('assignment', _p, 4), _Rule('report', _p, 4),
+    _Rule('proposal', _p, 4), _Rule('slides', _p, 3), _Rule('presentation', _p, 3),
+    _Rule('תרגיל', _p, 3), _Rule('סיכום', _p, 3), _Rule('מאמר', _p, 3), _Rule('מסמך', _p, 3),
+    _Rule('homework', _p, 3), _Rule('summary', _p, 3), _Rule('essay', _p, 4), _Rule('document', _p, 3),
+    _Rule('מייל', _p, 1), _Rule('מכתב', _p, 1), _Rule('תשובה', _p, 1), _Rule('email', _p, 1),
+    _Rule('reply', _p, 1), _Rule('draft', _p, 2), _Rule('טיוטה', _p, 2), _Rule('הכנה ל', _p, 3),
+    // Must be done by the user in person.
+    _Rule('מבחן', _m, 4), _Rule('בחינ', _m, 4), _Rule('exam', _m, 4),
+    _Rule('בוחן', _m, 2), _Rule('שאלון', _m, 2), _Rule('quiz', _m, 2), _Rule('test', _m, 2),
+    _Rule('פגיש', _m, 1), _Rule('ראיון', _m, 1), _Rule('meeting', _m, 1), _Rule('interview', _m, 1),
+    _Rule('מעבד', _m, 2), _Rule('lab', _m, 2), _Rule('נוכחות', _m, 1), _Rule('attendance', _m, 1),
+    _Rule('לקרוא', _m, 2), _Rule('קריאה', _m, 2), _Rule('reading', _m, 2),
+  ];
+
+  /// Hours per complexity level (FR-9 estimate).
+  static const Map<int, double> hoursFor = {1: 1, 2: 2, 3: 4, 4: 8, 5: 15};
+
+  @override
+  ClassificationResult classify(String title, String description) {
+    final t = title.toLowerCase();
+    final d = description.toLowerCase();
+    final hasDescription = d.trim().length >= 10;
+
+    var prepScore = 0, manualScore = 0, complexity = 0;
+    final prepHits = <String>[], manualHits = <String>[];
+    for (final r in _rules) {
+      final inTitle = t.contains(r.stem);
+      final inDesc = d.contains(r.stem);
+      if (!inTitle && !inDesc) continue;
+      final weight = (inTitle ? 2 : 0) + (inDesc ? 1 : 0);
+      if (r.category == _p) {
+        prepScore += weight;
+        prepHits.add(r.stem);
+      } else {
+        manualScore += weight;
+        manualHits.add(r.stem);
+      }
+      complexity = max(complexity, r.complexity);
+    }
+
+    if (complexity == 0) complexity = 3;
+    if (description.length > 300) complexity = min(5, complexity + 1);
+    final hours = hoursFor[complexity]!;
+
+    if (prepScore == 0 && manualScore == 0) {
+      return ClassificationResult(
+        category: _m,
+        complexity: complexity,
+        estimatedHours: hours,
+        confidence: 0.4,
+        reason: 'לא זוהו מילות מפתח מוכרות — כדאי לבדוק ולסווג ידנית',
+        needsReview: true,
+      );
+    }
+
+    final preparable = prepScore > manualScore;
+    final margin = (prepScore - manualScore).abs();
+    var confidence = 0.55 + 0.1 * min(margin, 3) + (hasDescription ? 0.1 : 0);
+    // PRD 9.2: a task without a description is classified by its title only,
+    // with low confidence -> always below the 0.6 threshold.
+    if (!hasDescription) confidence = min(confidence, 0.55);
+    confidence = (confidence.clamp(0.0, 0.95) * 100).round() / 100;
+
+    // FR-10: below 0.6 -> "לבדיקה" and manual.
+    final lowConfidence = confidence < reviewThreshold;
+    final category = (preparable && !lowConfidence) ? _p : _m;
+    final hits = (preparable ? prepHits : manualHits).take(2).map((s) => '"$s"').join(', ');
+    final reason = lowConfidence
+        ? 'מעט מידע ($hits) — הסיווג לא ודאי, כדאי לבדוק'
+        : preparable
+            ? 'זוהו $hits — אפשר להכין נקודת פתיחה מראש'
+            : 'זוהו $hits — דורש נוכחות או עבודה אישית';
+
+    return ClassificationResult(
+      category: category,
+      complexity: complexity,
+      estimatedHours: hours,
+      confidence: confidence,
+      reason: limitWords(reason, 20),
+      needsReview: lowConfidence || !hasDescription,
+    );
+  }
+
+  /// FR-8: the reason is at most [maxWords] words.
+  static String limitWords(String text, int maxWords) {
+    final words = text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    return words.length <= maxWords ? text : '${words.take(maxWords).join(' ')}…';
+  }
+}
