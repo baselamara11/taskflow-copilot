@@ -27,7 +27,7 @@
 דרישות: Flutter 3.47 ומעלה, Dart 3.13 ומעלה (נבדק עם Flutter 3.47.9).
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/baselamara11/taskflow-copilot.git
 cd taskflow-copilot
 flutter pub get
 flutter run -d chrome      # דפדפן
