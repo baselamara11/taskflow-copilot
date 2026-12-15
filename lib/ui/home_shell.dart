@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'tasks_page.dart';
+
 /// Bottom navigation shell (PRD 10: Tasks, Sources, Settings).
 /// The week view (FR-22) is planned for a later sprint.
 class HomeShell extends StatefulWidget {
@@ -15,7 +17,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      const _PlaceholderPage(title: 'המשימות שלי', icon: Icons.checklist),
+      const TasksPage(),
       const _PlaceholderPage(title: 'מקורות', icon: Icons.sync_alt),
       const _PlaceholderPage(title: 'הגדרות', icon: Icons.settings_outlined),
     ];
