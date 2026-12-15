@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../state/task_store.dart';
+import 'add_task_screen.dart';
 import 'format.dart';
 import 'widgets/status_chip.dart';
 
@@ -15,6 +16,13 @@ class TasksPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('המשימות שלי')),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'הוספת משימה',
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const AddTaskScreen()),
+        ),
+        child: const Icon(Icons.add),
+      ),
       body: store.isLoading
           ? const Center(child: CircularProgressIndicator())
           : tasks.isEmpty
