@@ -63,6 +63,17 @@ class TaskStore extends ChangeNotifier {
     return next;
   }
 
+  /// Writes the result of an import. Status changes inside it were already
+  /// validated by the state machine (see TaskMerger.applyChanges).
+  Future<void> saveImported(List<Task> imported) async {
+    if (imported.isEmpty) return;
+    for (final t in imported) {
+      _tasks[t.id] = t;
+    }
+    notifyListeners();
+    await _repository.saveTasks(imported);
+  }
+
   Future<void> deleteTasks(Iterable<String> ids) async {
     final list = ids.toList();
     for (final id in list) {

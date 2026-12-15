@@ -1,0 +1,97 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Sample Learning System//Calendar export//HE
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:1001@lms.example
+SUMMARY:מטלה 3 — מבני נתונים
+DESCRIPTION:מימוש עץ AVL בשפת Java. יש להגיש קובץ ZIP עם קוד המקור ודוח של
+ עד 3 עמודים\, כולל ניתוח סיבוכיות. ההגשה בזוגות.
+DTSTART:20261222T215900Z
+DTEND:20261222T215900Z
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Reminder
+TRIGGER:-PT24H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:1002@lms.example
+SUMMARY:בוחן אמצע — אלגוריתמים
+DESCRIPTION:בוחן בכיתה\, חומר: פרקים 1-4. חומר סגור.
+DTSTART:20261229T080000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:1003@lms.example
+SUMMARY:דוח מעבדה בפיזיקה
+DESCRIPTION:דוח על ניסוי המטוטלת: מטרה\, מהלך\, תוצאות\, ניתוח שגיאות ומסקנות.
+DTSTART:20261224T215900Z
+END:VEVENT
+BEGIN:VEVENT
+UID:1004@lms.example
+SUMMARY:סיכום מאמר — אינטראקציית אדם-מחשב
+DESCRIPTION:סיכום של עמוד אחד למאמר שפורסם באתר הקורס\, כולל שתי שאלות לדיון.
+DTSTART:20261218T215900Z
+END:VEVENT
+BEGIN:VEVENT
+UID:1005@lms.example
+SUMMARY:תרגיל בית 5 — הסתברות
+DESCRIPTION:פתרון 6 שאלות מתוך חוברת התרגילים. יש להגיש סרוק בקובץ PDF אחד.
+DTSTART:20261220T215900Z
+END:VEVENT
+BEGIN:VEVENT
+UID:1006@lms.example
+SUMMARY:פרויקט גמר — אפליקציית מובייל (שלב 2)
+DESCRIPTION:הגשת מסמך PRD מעודכן\, קישור למאגר GitHub ציבורי ודמו של שלושה פי
+ צ'רים לכל סטודנט.
+DTSTART:20270112T215900Z
+END:VEVENT
+BEGIN:VEVENT
+UID:1007@lms.example
+SUMMARY:בחינה — מערכות הפעלה
+DESCRIPTION:בחינת סוף סמסטר\, מועד א'.
+DTSTART;VALUE=DATE:20270201
+END:VEVENT
+BEGIN:VEVENT
+UID:1008@lms.example
+SUMMARY:מצגת קבוצתית — אבטחת מידע
+DESCRIPTION:מצגת של 10 דקות על מתקפת פישינג מוכרת: רקע\, מהלך המתקפה ודרכי הגנה.
+DTSTART:20270105T215900Z
+END:VEVENT
+BEGIN:VEVENT
+UID:1009@lms.example
+SUMMARY:פגישת הנחיה עם המרצה
+DTSTART:20261217T100000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:1010@lms.example
+SUMMARY:שאלון קריאה — שבוע 9
+DESCRIPTION:שאלון אמריקאי קצר על פרק 9.
+DTSTART:20261219T215900Z
+END:VEVENT
+BEGIN:VEVENT
+UID:1011@lms.example
+SUMMARY:עבודה סמינריונית — הצעת מחקר
+DESCRIPTION:הצעת מחקר של 2-3 עמודים: שאלת מחקר\, סקירת ספרות קצרה ושיטה.
+DTSTART:20270119T215900Z
+END:VEVENT
+BEGIN:VEVENT
+UID:1012@lms.example
+SUMMARY:מעבדה 6 — רשתות תקשורת
+DESCRIPTION:נוכחות חובה במעבדה. יש להביא מחשב נייד.
+DTSTART:20261223T120000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:1013@lms.example
+SUMMARY:מייל למרצה — בקשת הארכה
+DESCRIPTION:לשלוח מייל עם בקשה להארכה במטלה 4 ולצרף אישור מילואים.
+DTSTART:20261216T150000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:1014@lms.example
+SUMMARY:תרגיל בית 6 — מבני נתונים
+DESCRIPTION:מימוש טבלת גיבוב עם שרשור ובדיקות יחידה.
+DTSTART:20270108T215900Z
+END:VEVENT
+END:VCALENDAR

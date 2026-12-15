@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Calendar subscription links and cloud sync -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="taskflow_copilot"
         android:name="${applicationName}"

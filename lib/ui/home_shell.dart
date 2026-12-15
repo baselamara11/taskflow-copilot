@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'sources_screen.dart';
 import 'tasks_page.dart';
 
 /// Bottom navigation shell (PRD 10: Tasks, Sources, Settings).
@@ -18,7 +19,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final pages = <Widget>[
       const TasksPage(),
-      const _PlaceholderPage(title: 'מקורות', icon: Icons.sync_alt),
+      const SourcesScreen(),
       const _PlaceholderPage(title: 'הגדרות', icon: Icons.settings_outlined),
     ];
 
