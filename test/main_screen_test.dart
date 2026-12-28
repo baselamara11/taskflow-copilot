@@ -110,6 +110,21 @@ void main() {
       expect(c.awaiting, 1);
       expect(c.manual, 3);
     });
+
+    test('F1.4: the urgent filter keeps exactly the tasks the urgent counter counts', () {
+      final list = [
+        task('soon', left: const Duration(hours: 10)),
+        task('edge', left: const Duration(hours: 72)),
+        task('later', left: const Duration(hours: 73)),
+        task('late', left: const Duration(hours: -2)),
+        task('undated', left: null),
+        task('done', left: const Duration(hours: 10), status: TaskStatus.completed),
+      ];
+      const filter = TaskFilter(urgentOnly: true);
+      expect(filter.isActive, isTrue);
+      expect(filter.apply(list, now: now).map((t) => t.id), ['soon', 'edge']);
+      expect(TaskCounters.of(list, now).urgent, 2);
+    });
   });
 
   group('S3 widget', () {
@@ -161,6 +176,59 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.byId('d')!.status, TaskStatus.draftReady);
       expect(find.textContaining('אשרו או דחו'), findsOneWidget);
+    });
+
+    /// One manual task due in 10 days and one awaiting approval due in 10 hours.
+    /// The screen reads the real clock, so the deadlines are relative to it.
+    Future<void> addFarAndSoon(WidgetTester tester, TaskStore store) async {
+      final real = DateTime.now();
+      await store.addTasks([
+        task('far', title: 'רחוקה').copyWith(deadline: real.add(const Duration(days: 10))),
+        task('soon', title: 'קרובה', status: TaskStatus.awaitingApproval)
+            .copyWith(deadline: real.add(const Duration(hours: 10))),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskCard), findsNWidgets(2));
+    }
+
+    testWidgets('F1.4: the urgent counter shows only urgent tasks; a second tap shows all', (tester) async {
+      await addFarAndSoon(tester, await pump(tester));
+
+      await tester.tap(find.text('דחופות'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskCard), findsOneWidget);
+      expect(find.text('קרובה'), findsOneWidget);
+
+      await tester.tap(find.text('דחופות'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskCard), findsNWidgets(2));
+    });
+
+    testWidgets('F1.4: tapping another counter replaces the urgent filter', (tester) async {
+      await addFarAndSoon(tester, await pump(tester));
+
+      await tester.tap(find.text('דחופות'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ידניות'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskCard), findsOneWidget);
+      expect(find.text('רחוקה'), findsOneWidget);
+    });
+
+    testWidgets('F1.5: the first entry of a filter menu clears that filter', (tester) async {
+      await addFarAndSoon(tester, await pump(tester));
+
+      Future<void> choose(String entry) async {
+        await tester.tap(find.byTooltip('סינון לפי סטטוס'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(entry).last); // the menu lies above the cards
+        await tester.pumpAndSettle();
+      }
+
+      await choose(TaskStatus.awaitingApproval.label);
+      expect(find.byType(TaskCard), findsOneWidget);
+      await choose('כל הסטטוס');
+      expect(find.byType(TaskCard), findsNWidgets(2));
     });
   });
 }

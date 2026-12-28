@@ -57,8 +57,12 @@ class _MainScreenState extends State<MainScreen> {
     return true;
   }
 
-  void _toggleStatus(TaskStatus status) =>
-      setState(() => _filter = _filter.copyWith(status: _filter.status == status ? null : status));
+  // The three counters replace each other: tapping one shows only its own tasks.
+  void _toggleStatus(TaskStatus status) => setState(() =>
+      _filter = _filter.copyWith(status: _filter.status == status ? null : status, urgentOnly: false));
+
+  void _toggleUrgent() =>
+      setState(() => _filter = _filter.copyWith(urgentOnly: !_filter.urgentOnly, status: null));
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +70,7 @@ class _MainScreenState extends State<MainScreen> {
     final now = DateTime.now();
     final all = store.tasks;
     final counters = TaskCounters.of(all, now);
-    final visible = Urgency.sort(_filter.apply(all), now);
+    final visible = Urgency.sort(_filter.apply(all, now: now), now);
 
     final dated = visible.where((t) => t.deadline != null && !(t.isOpen && t.isOverdue(now))).toList();
     final overdue = visible.where((t) => t.isOpen && t.isOverdue(now)).toList();
@@ -115,7 +119,8 @@ class _MainScreenState extends State<MainScreen> {
                   _Counters(
                     counters: counters,
                     selected: _filter.status,
-                    onUrgent: () => setState(() => _filter = TaskFilter.none),
+                    urgentSelected: _filter.urgentOnly,
+                    onUrgent: _toggleUrgent,
                     onStatus: _toggleStatus,
                   ),
                   const SizedBox(height: 10),
@@ -168,10 +173,17 @@ class _MainScreenState extends State<MainScreen> {
 }
 
 class _Counters extends StatelessWidget {
-  const _Counters({required this.counters, required this.selected, required this.onUrgent, required this.onStatus});
+  const _Counters({
+    required this.counters,
+    required this.selected,
+    required this.urgentSelected,
+    required this.onUrgent,
+    required this.onStatus,
+  });
 
   final TaskCounters counters;
   final TaskStatus? selected;
+  final bool urgentSelected;
   final VoidCallback onUrgent;
   final void Function(TaskStatus) onStatus;
 
@@ -179,7 +191,7 @@ class _Counters extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        _Counter(label: 'דחופות', value: counters.urgent, onTap: onUrgent),
+        _Counter(label: 'דחופות', value: counters.urgent, selected: urgentSelected, onTap: onUrgent),
         const SizedBox(width: 8),
         _Counter(
           label: 'ממתינות',
@@ -281,7 +293,7 @@ class _FilterBar extends StatelessWidget {
   }
 }
 
-/// A filter chip that opens a menu; choosing the current value again clears it.
+/// A filter chip that opens a menu; the first entry ("כל ה…") clears the filter.
 class _MenuChip<T> extends StatelessWidget {
   const _MenuChip({required this.label, required this.current, required this.options, required this.onSelected});
 
@@ -292,12 +304,14 @@ class _MenuChip<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<T?>(
+    // PopupMenuButton treats a null value as "menu dismissed" and never reports it,
+    // so every value is wrapped in a one-field record.
+    return PopupMenuButton<(T?,)>(
       tooltip: 'סינון לפי $label',
-      onSelected: onSelected,
+      onSelected: (choice) => onSelected(choice.$1),
       itemBuilder: (_) => [
-        PopupMenuItem<T?>(value: null, child: Text('כל ה$label')),
-        for (final e in options.entries) PopupMenuItem<T?>(value: e.key, child: Text(e.value)),
+        PopupMenuItem(value: (null,), child: Text('כל ה$label')),
+        for (final e in options.entries) PopupMenuItem(value: (e.key,), child: Text(e.value)),
       ],
       child: Chip(
         avatar: const Icon(Icons.arrow_drop_down, size: 18),
