@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:taskflow_copilot/data/demo_data.dart';
 import 'package:taskflow_copilot/data/local_task_repository.dart';
 import 'package:taskflow_copilot/data/source_repository.dart';
 import 'package:taskflow_copilot/logic/ics_parser.dart';
@@ -13,6 +15,7 @@ import 'package:taskflow_copilot/logic/task_merger.dart';
 import 'package:taskflow_copilot/models/task.dart';
 import 'package:taskflow_copilot/state/source_store.dart';
 import 'package:taskflow_copilot/state/task_store.dart';
+import 'package:taskflow_copilot/ui/sources_screen.dart';
 
 String _cal(String body) => 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\n$body\r\nEND:VCALENDAR\r\n';
 
@@ -167,6 +170,44 @@ void main() {
       expect(SourceStore.normalizeUrl('not a link'), isNull);
       expect(SourceStore.normalizeUrl('ftp://x.y/z.ics'), isNull);
       expect(SourceStore.normalizeUrl('webcal://x.y/z.ics'), 'https://x.y/z.ics');
+    });
+  });
+
+  group('Sample calendar (FR-25)', () {
+    final sample = File('assets/samples/moodle-calendar-sample.ics').readAsStringSync();
+
+    test('on any day, the first deadline is tomorrow and nothing is overdue', () {
+      for (final now in [DateTime(2026, 12, 1), DateTime(2027, 2, 28, 23, 59), DateTime(2031, 7, 1, 12)]) {
+        final dues = IcsParser.parse(shiftSampleCalendar(sample, now)).map((i) => i.due!).toList()..sort();
+        final tomorrow = DateTime(now.year, now.month, now.day + 1);
+        final first = dues.first.toUtc();
+        expect(dues, hasLength(14));
+        expect((first.year, first.month, first.day), (tomorrow.year, tomorrow.month, tomorrow.day));
+        expect(dues.first.isAfter(now), isTrue, reason: '$now');
+      }
+    });
+
+    test('all dates move by the same number of days and the texts stay the same', () {
+      final before = IcsParser.parse(sample);
+      final after = IcsParser.parse(shiftSampleCalendar(sample, DateTime(2027, 5, 10)));
+      expect(after.map((i) => (i.uid, i.summary, i.description)), before.map((i) => (i.uid, i.summary, i.description)));
+      final moved = {
+        for (var i = 0; i < before.length; i++) (after[i].due!.difference(before[i].due!).inHours / 24).round(),
+      };
+      expect(moved, hasLength(1));
+    });
+
+    testWidgets('the sample button imports 14 tasks, none of them overdue', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final tasks = TaskStore(LocalTaskRepository(prefs));
+      final sources = SourceStore(LocalSourceRepository(prefs), tasks);
+      await tester.pumpWidget(MaterialApp(home: SourceStoreScope(store: sources, child: const SourcesScreen())));
+
+      await tester.tap(find.text('אין לכם קובץ? ייבאו קובץ לדוגמה'));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks, hasLength(14));
+      expect(tasks.tasks.where((t) => t.isOverdue(DateTime.now())), isEmpty);
     });
   });
 }

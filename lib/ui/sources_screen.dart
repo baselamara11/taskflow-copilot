@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/demo_data.dart';
 import '../logic/ics_parser.dart';
 import '../logic/task_merger.dart';
 import '../models/source.dart';
@@ -57,8 +60,8 @@ class _SourcesScreenState extends State<SourcesScreen> {
 
   Future<void> _importSample() async {
     final store = SourceStoreScope.of(context);
-    final data = await rootBundle.load(SourcesScreen.sampleAsset);
-    await _run(() => store.importFile('לוח מערכת הלמידה (דוגמה).ics', data.buffer.asUint8List()));
+    final ics = shiftSampleCalendar(await rootBundle.loadString(SourcesScreen.sampleAsset), DateTime.now());
+    await _run(() => store.importFile('לוח מערכת הלמידה (דוגמה).ics', utf8.encode(ics)));
   }
 
   Future<void> _addLink() async {

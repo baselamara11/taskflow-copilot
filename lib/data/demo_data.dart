@@ -1,4 +1,21 @@
+import 'package:intl/intl.dart';
+
 import '../models/task.dart';
+
+/// The sample calendar file has fixed dates, which would soon all be overdue.
+/// This moves every date by the same number of days, so the first deadline is
+/// always the day after [now]; times, gaps and texts stay as they are.
+String shiftSampleCalendar(String ics, DateTime now) {
+  final dates = RegExp(r'^((?:DTSTART|DTEND|DUE)[^:\r\n]*:)(\d{8})', multiLine: true);
+  DateTime day(Match m) => DateTime.parse('${m.group(2)}T00Z'); // UTC, so every day is 24 hours
+
+  final days = dates.allMatches(ics).map(day);
+  if (days.isEmpty) return ics;
+  final first = days.reduce((a, b) => a.isBefore(b) ? a : b);
+  final shift = DateTime.utc(now.year, now.month, now.day + 1).difference(first);
+  final format = DateFormat('yyyyMMdd');
+  return ics.replaceAllMapped(dates, (m) => '${m.group(1)}${format.format(day(m).add(shift))}');
+}
 
 /// Sample tasks for demo mode (FR-25). Deadlines are relative to [now], so
 /// the demo always shows a realistic mix of urgent, later and overdue tasks.
