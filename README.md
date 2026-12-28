@@ -43,17 +43,20 @@ flutter test               # כל הבדיקות
 
 ### התחברות עם חשבון (Firebase)
 
-הקובץ `lib/firebase_options.dart` מחבר את האפליקציה לפרויקט Firebase.
-כל עוד הוא קובץ placeholder, האפליקציה עובדת במצב הדגמה בלבד.
-כדי לחבר פרויקט Firebase משלכם:
+האפליקציה מחוברת לפרויקט Firebase של הצוות (`taskflow-copilot-app`) דרך הקובץ `lib/firebase_options.dart`.
+במסך הכניסה נרשמים עם מייל וסיסמה, והמשימות נשמרות בענן. בלי אינטרנט ממשיכים לעבוד עם העותק שבמכשיר,
+והשינויים מסתנכרנים כשהחיבור חוזר.
+
+כדי לחבר פרויקט Firebase אחר:
 
 ```bash
 dart pub global activate flutterfire_cli
 flutterfire configure --project=<firebase-project-id>
-firebase deploy --only firestore:rules
+firebase deploy --only auth,firestore:rules --project <firebase-project-id>
 ```
 
-ובקונסולת Firebase: Authentication → Sign-in method → Email/Password → Enable.
+הפקודה האחרונה יוצרת את מסד הנתונים (בתל אביב, לפי `firebase.json`), מעלה את כללי האבטחה
+ומפעילה התחברות עם מייל וסיסמה.
 
 > הערכים ב-`firebase_options.dart` הם מזהי פרויקט ציבוריים של Firebase ולא סודות.
 > הגישה לנתונים מוגנת בכללי האבטחה ב-`firestore.rules`: כל משתמש קורא וכותב רק את הנתונים שלו (NFR-6).
