@@ -6,6 +6,7 @@ ThemeData buildTheme() {
   final scheme = ColorScheme.fromSeed(seedColor: brandColor);
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'Heebo', // bundled with the app, see pubspec.yaml
     colorScheme: scheme,
     scaffoldBackgroundColor: const Color(0xFFF6F7FB),
     appBarTheme: AppBarTheme(

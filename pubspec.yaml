@@ -69,6 +69,13 @@ flutter:
   assets:
     - assets/samples/
 
+  # Hebrew and Latin letters in all weights. Without a bundled font, the web app
+  # downloads one after the first screen is drawn, and Hebrew labels get cut off.
+  fonts:
+    - family: Heebo
+      fonts:
+        - asset: assets/fonts/Heebo.ttf
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
