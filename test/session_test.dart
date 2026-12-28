@@ -57,6 +57,14 @@ class _FakeDocument extends Fake implements DocumentReference<Map<String, dynami
 class _EmptySnapshot extends Fake implements QuerySnapshot<Map<String, dynamic>> {
   @override
   List<QueryDocumentSnapshot<Map<String, dynamic>>> get docs => const [];
+
+  @override
+  SnapshotMetadata get metadata => _FromServer();
+}
+
+class _FromServer extends Fake implements SnapshotMetadata {
+  @override
+  bool get isFromCache => false;
 }
 
 void main() {

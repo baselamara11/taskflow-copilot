@@ -15,7 +15,12 @@ Future<void> main() async {
   FirebaseFirestore? db;
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-    db = FirebaseFirestore.instance;
+    db = FirebaseFirestore.instance
+      // Phones keep a local copy by default; a browser does so only when asked (NFR-15).
+      ..settings = const Settings(
+        persistenceEnabled: true,
+        webPersistentTabManager: WebPersistentMultipleTabManager(),
+      );
     auth = AuthService(db: db);
   } catch (e) {
     // Firebase not configured or unreachable: the app still runs in demo mode.

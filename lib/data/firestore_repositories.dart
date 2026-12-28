@@ -8,6 +8,13 @@ import 'task_repository.dart';
 /// Firestore batches accept at most 500 writes.
 const int _batchLimit = 450;
 
+/// Firestore confirms a write only when the server has it, so without a network
+/// the confirmation never comes. The write is already in the local copy and is
+/// sent when the network returns, so the screens wait only this long (NFR-15).
+const Duration _confirmLimit = Duration(seconds: 2);
+
+Future<void> _saved(Future<void> write) => write.timeout(_confirmLimit, onTimeout: () {});
+
 /// Cloud storage of tasks: users/{uid}/tasks/{taskId}.
 /// Security rules (firestore.rules) let each user read and write only their
 /// own documents (NFR-6). Firestore keeps an offline copy on the device (NFR-15).
@@ -23,11 +30,16 @@ class FirestoreTaskRepository implements TaskRepository {
   @override
   Future<List<Task>> loadTasks() async {
     final snap = await _col.get();
+    // Without the server Firestore answers from the local copy. When that is empty
+    // we cannot know if the user has tasks, so it is a failure and not "no tasks".
+    if (snap.docs.isEmpty && snap.metadata.isFromCache) {
+      throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+    }
     return snap.docs.map((d) => Task.fromJson(d.data())).toList();
   }
 
   @override
-  Future<void> saveTask(Task task) => _col.doc(task.id).set(task.toJson());
+  Future<void> saveTask(Task task) => _saved(_col.doc(task.id).set(task.toJson()));
 
   @override
   Future<void> saveTasks(Iterable<Task> tasks) async {
@@ -37,7 +49,7 @@ class FirestoreTaskRepository implements TaskRepository {
       for (final t in list.skip(i).take(_batchLimit)) {
         batch.set(_col.doc(t.id), t.toJson());
       }
-      await batch.commit();
+      await _saved(batch.commit());
     }
   }
 
@@ -49,7 +61,7 @@ class FirestoreTaskRepository implements TaskRepository {
       for (final id in list.skip(i).take(_batchLimit)) {
         batch.delete(_col.doc(id));
       }
-      await batch.commit();
+      await _saved(batch.commit());
     }
   }
 
@@ -75,8 +87,8 @@ class FirestoreSourceRepository implements SourceRepository {
       (await _col.get()).docs.map((d) => Source.fromJson(d.data())).toList();
 
   @override
-  Future<void> saveSource(Source source) => _col.doc(source.id).set(source.toJson());
+  Future<void> saveSource(Source source) => _saved(_col.doc(source.id).set(source.toJson()));
 
   @override
-  Future<void> deleteSource(String id) => _col.doc(id).delete();
+  Future<void> deleteSource(String id) => _saved(_col.doc(id).delete());
 }
