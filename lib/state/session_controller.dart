@@ -22,13 +22,17 @@ class SessionController extends ChangeNotifier {
     _sub = auth?.sessions().listen((s) {
       if (s != null) {
         _open(s);
-      } else if (_session != null && !_session!.isDemo) {
-        _close();
+        return;
       }
+      final current = _failed ?? _session;
+      if (current != null && !current.isDemo) _close();
     });
   }
 
   static const String demoFlag = 'demo_mode';
+
+  /// NFR-17: stop waiting for the session's data after 30 seconds.
+  static const Duration loadTimeout = Duration(seconds: 30);
 
   final SharedPreferences prefs;
 
@@ -38,11 +42,15 @@ class SessionController extends ChangeNotifier {
 
   StreamSubscription<AppSession?>? _sub;
   AppSession? _session;
+  AppSession? _failed;
   TaskStore? _tasks;
   SourceStore? _sources;
   bool _opening = false;
 
   AppSession? get session => _session;
+
+  /// The session whose data could not be loaded, until [retry] or [signOut]. Null when all is well.
+  AppSession? get failedSession => _failed;
   TaskStore? get tasks => _tasks;
   SourceStore? get sources => _sources;
   bool get isOpening => _opening;
@@ -52,8 +60,14 @@ class SessionController extends ChangeNotifier {
     await _open(const AppSession.demo());
   }
 
+  /// Loads the data again after a failure.
+  Future<void> retry() async {
+    final session = _failed;
+    if (session != null) await _open(session);
+  }
+
   Future<void> signOut() async {
-    if (_session?.isDemo ?? false) {
+    if ((_failed ?? _session)?.isDemo ?? false) {
       await prefs.remove(demoFlag);
       _close();
     } else {
@@ -64,6 +78,7 @@ class SessionController extends ChangeNotifier {
   Future<void> _open(AppSession session) async {
     if (_session != null && _session!.uid == session.uid && _session!.isDemo == session.isDemo) return;
     _opening = true;
+    _failed = null;
     notifyListeners();
     final cloud = !session.isDemo && db != null;
     final tasks = TaskStore(cloud ? FirestoreTaskRepository(db!, session.uid!) : LocalTaskRepository(prefs));
@@ -71,7 +86,15 @@ class SessionController extends ChangeNotifier {
       cloud ? FirestoreSourceRepository(db!, session.uid!) : LocalSourceRepository(prefs),
       tasks,
     );
-    await Future.wait([tasks.load(), sources.load()]);
+    try {
+      await Future.wait([tasks.load(), sources.load()]).timeout(loadTimeout);
+    } catch (e) {
+      debugPrint('Could not load the session data: $e');
+      _failed = session;
+      _opening = false;
+      notifyListeners();
+      return;
+    }
     _disposeStores();
     _session = session;
     _tasks = tasks;
@@ -83,6 +106,7 @@ class SessionController extends ChangeNotifier {
   void _close() {
     _disposeStores();
     _session = null;
+    _failed = null;
     notifyListeners();
   }
 
