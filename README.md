@@ -24,7 +24,7 @@
 
 ## הרצה
 
-דרישות: Flutter 3.47 ומעלה, Dart 3.13 ומעלה (נבדק עם Flutter 3.47.9).
+דרישות: Flutter 3.47.8 ומעלה, Dart 3.13.7 ומעלה (נבדק עם Flutter 3.47.9).
 
 ```bash
 git clone https://github.com/baselamara11/taskflow-copilot.git
