@@ -3,15 +3,18 @@ import 'package:flutter/services.dart';
 
 import '../logic/draft_generator.dart';
 import '../models/task.dart';
+import '../state/ai_controller.dart';
 import '../state/task_store.dart';
 
 /// S5 — prep output vs. human review (FR-11, FR-12, FR-13).
 /// The output is always labelled "טיוטה — טרם אושרה" until the user approves it.
 class DraftScreen extends StatefulWidget {
-  const DraftScreen({super.key, required this.taskId, this.generator = const DraftGenerator()});
+  const DraftScreen({super.key, required this.taskId, this.generator});
 
   final String taskId;
-  final DraftGenerator generator;
+
+  /// Who writes the output. By default the AI when it is on, otherwise the templates.
+  final DraftGenerator? generator;
 
   static Future<void> open(BuildContext context, String taskId) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => DraftScreen(taskId: taskId)));
@@ -24,8 +27,23 @@ class _DraftScreenState extends State<DraftScreen> {
   final _content = TextEditingController();
   bool _editing = false;
   bool _busy = false; // locks every button while generating (PRD 9.2: no double requests)
+  bool _started = false;
   String? _error;
+  DraftKind? _failedKind;
   String? _loadedFor;
+
+  /// Opened with "הכן טיוטה", so without a draft it starts to prepare one at once.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    AiScope.maybeOf(context)?.hold(widget.taskId);
+    final task = TaskStoreScope.of(context).byId(widget.taskId);
+    if (task == null || task.draft != null) return;
+    _busy = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _generate(task, DraftGenerator.defaultKind(task)));
+  }
 
   @override
   void dispose() {
@@ -33,19 +51,23 @@ class _DraftScreenState extends State<DraftScreen> {
     super.dispose();
   }
 
-  Future<void> _generate(Task task, DraftKind kind) async {
+  Future<void> _generate(Task task, DraftKind kind, {bool fromTemplate = false}) async {
+    if (!mounted) return;
     final store = TaskStoreScope.of(context);
+    final generator = widget.generator ?? (fromTemplate ? null : AiScope.maybeOf(context)?.generator);
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final next = await store.generateDraft(task.id, kind, generator: widget.generator);
+      final next = await store.generateDraft(task.id, kind, generator: generator ?? const DraftGenerator());
+      if (!mounted || next.draft == null) return; // closed in the meantime; the draft is saved with the task
       _content.text = next.draft!.content;
       _loadedFor = '${next.id}:${next.draft!.generatedAt.microsecondsSinceEpoch}';
       _editing = false;
     } on DraftGenerationException catch (e) {
       _error = e.message;
+      _failedKind = kind;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -99,6 +121,7 @@ class _DraftScreenState extends State<DraftScreen> {
     }
     final approved = draft?.approved ?? false;
     final theme = Theme.of(context);
+    final aiOn = AiScope.maybeOf(context)?.enabled ?? false;
     final allowed = DraftGenerator.allowedKinds(task);
 
     return Scaffold(
@@ -115,6 +138,7 @@ class _DraftScreenState extends State<DraftScreen> {
           Text(task.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           _Banner(approved: approved),
+          if (draft != null) _Author(byAi: draft.byAi),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -137,22 +161,26 @@ class _DraftScreenState extends State<DraftScreen> {
           if (_busy) ...[
             const LinearProgressIndicator(),
             const SizedBox(height: 8),
-            const Text('מכינים את התוצר…', textAlign: TextAlign.center),
+            Text(
+              aiOn ? 'ה-AI מכין את התוצר. זה יכול לקחת כמה שניות…' : 'מכינים את התוצר…',
+              textAlign: TextAlign.center,
+            ),
           ] else if (_error != null)
-            Card(
-              color: theme.colorScheme.errorContainer,
-              child: Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
-            )
-          else if (draft == null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: FilledButton.icon(
-                onPressed: () => _generate(task, DraftGenerator.defaultKind(task)),
+            _Failure(
+              message: _error!,
+              onRetry: () => _generate(task, _failedKind!),
+              onTemplate: aiOn ? () => _generate(task, _failedKind!, fromTemplate: true) : null,
+            ),
+          if (!_busy && draft != null) ...[
+            if (aiOn && !draft.byAi && !approved && _error == null) ...[
+              FilledButton.tonalIcon(
+                key: const Key('draftWithAi'),
+                onPressed: () => _generate(task, draft.kind),
                 icon: const Icon(Icons.auto_awesome),
-                label: const Text('הכן טיוטה'),
+                label: Text('הכן ${draft.kind.label} עם AI'),
               ),
-            )
-          else ...[
+              const SizedBox(height: 12),
+            ],
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -207,7 +235,7 @@ class _DraftScreenState extends State<DraftScreen> {
               ),
             TextButton.icon(
               key: const Key('regenerateDraft'),
-              onPressed: _busy ? null : () => _generate(task, draft.kind),
+              onPressed: () => _generate(task, draft.kind, fromTemplate: !draft.byAi),
               icon: const Icon(Icons.refresh),
               label: const Text('הפק מחדש'),
             ),
@@ -244,6 +272,67 @@ class _Banner extends StatelessWidget {
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// Who wrote the output, so the user knows how far to trust it.
+class _Author extends StatelessWidget {
+  const _Author({required this.byAi});
+
+  final bool byAi;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Icon(byAi ? Icons.auto_awesome : Icons.article_outlined, size: 16),
+          const SizedBox(width: 6),
+          Expanded(child: Text(byAi ? 'נכתב על ידי AI וייתכנו בו טעויות' : 'הוכן מתבנית במכשיר')),
+        ],
+      ),
+    );
+  }
+}
+
+/// What went wrong and what to do about it (NFR-14).
+class _Failure extends StatelessWidget {
+  const _Failure({required this.message, required this.onRetry, this.onTemplate});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  /// Only when the AI failed: the templates always work.
+  final VoidCallback? onTemplate;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Theme.of(context).colorScheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(message),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                FilledButton(onPressed: onRetry, child: const Text('נסו שוב')),
+                if (onTemplate != null)
+                  OutlinedButton(
+                    key: const Key('fromTemplate'),
+                    onPressed: onTemplate,
+                    child: const Text('הכינו מתבנית'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

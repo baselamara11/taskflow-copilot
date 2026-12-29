@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# App Check debug token for running the app with AI: private, never commit it (see README).
+/ai.local.json

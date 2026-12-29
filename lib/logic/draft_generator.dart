@@ -14,9 +14,8 @@ class DraftGenerationException implements Exception {
 
 /// Builds prep outputs (FR-11) with explicit points to verify (FR-12).
 ///
-/// Sprint 1 builds them from templates on the device; the language-model
-/// generator (through Cloud Functions, PRD 11.3-11.4) replaces [build] later
-/// and keeps the same rules:
+/// This class builds them from templates on the device. With the AI turned on,
+/// the language model writes them instead (see TaskAi) under the same rules:
 /// * academic work gets an outline, a requirements summary or a checklist —
 ///   never a full solution (PRD 7.4);
 /// * every output has at least one point to verify.
@@ -35,6 +34,11 @@ class DraftGenerator {
     'מטלה', 'מטלת', 'תרגיל', 'עבודה', 'פרויקט', 'דוח', 'דו"ח', 'סמינר', 'הצעת', 'מאמר',
     'assignment', 'homework', 'project', 'essay', 'report', 'paper',
   ];
+  /// An exam that is written at home is coursework too. "מבחינה" (in terms of) is not an exam.
+  static final RegExp _exam = RegExp(
+    r'(?<![א-ת])[ובהכלש]{0,2}(?:מבחן|בחינ[הת]|בוחן)|\b(?:exams?|quiz|midterm)\b',
+    caseSensitive: false,
+  );
   static const List<String> _messageStems = ['מייל', 'מכתב', 'תשובה', 'email', 'reply', 'letter'];
 
   static bool _has(Task t, List<String> stems) {
@@ -42,7 +46,9 @@ class DraftGenerator {
     return stems.any(text.contains);
   }
 
-  static bool isAcademic(Task task) => _has(task, _academicStems) && !_has(task, _messageStems);
+  static bool isAcademic(Task task) =>
+      (_has(task, _academicStems) || _exam.hasMatch('${task.title} ${task.description}')) &&
+      !_has(task, _messageStems);
 
   /// PRD 7.4: no full draft for academic work.
   static List<DraftKind> allowedKinds(Task task) => isAcademic(task)
@@ -66,13 +72,17 @@ class DraftGenerator {
     }
   }
 
-  /// Builds the output synchronously from the task text.
-  static Draft build(Task task, DraftKind kind) {
+  static void ensureAllowed(Task task, DraftKind kind) {
     if (!allowedKinds(task).contains(kind)) {
       throw DraftGenerationException('למטלות אקדמיות מכינים שלד, סיכום דרישות או רשימת בדיקה בלבד');
     }
+  }
+
+  /// Builds the output synchronously from the task text.
+  static Draft build(Task task, DraftKind kind) {
+    ensureAllowed(task, kind);
     final reqs = requirements(task.description);
-    final deadline = task.deadline == null ? 'לא נקבע' : _date.format(task.deadline!.toLocal());
+    final deadline = _deadline(task);
 
     final content = switch (kind) {
       DraftKind.outline => _outline(task, reqs),
@@ -81,7 +91,22 @@ class DraftGenerator {
       DraftKind.draft => _message(task),
     };
 
-    return Draft(kind: kind, content: content, verifyPoints: _verifyPoints(task, kind, deadline));
+    return Draft(kind: kind, content: content, verifyPoints: verifyPoints(task, kind));
+  }
+
+  static String _deadline(Task task) =>
+      task.deadline == null ? 'לא נקבע' : _date.format(task.deadline!.toLocal());
+
+  /// Whether the task has no draft, or only the automatic one that nobody has
+  /// worked on yet, so that a new classification may replace it.
+  static bool isUntouched(Task task) {
+    final draft = task.draft;
+    if (draft == null) return true;
+    final kind = defaultKind(task);
+    return draft.kind == kind &&
+        !draft.approved &&
+        !draft.verified.contains(true) &&
+        draft.content == build(task, kind).content;
   }
 
   /// Splits the description into short requirement phrases.
@@ -159,8 +184,9 @@ class DraftGenerator {
         '[שם מלא]';
   }
 
-  static List<String> _verifyPoints(Task task, DraftKind kind, String deadline) {
-    final points = <String>['מועד ההגשה ($deadline) — ודאו מול המקור או הסילבוס'];
+  /// What the user always has to check, whoever wrote the output (FR-12).
+  static List<String> verifyPoints(Task task, DraftKind kind) {
+    final points = <String>['מועד ההגשה (${_deadline(task)}) — ודאו מול המקור או הסילבוס'];
     final numbers = RegExp(r'\d+(?:[.,-]\d+)?').allMatches(task.description).map((m) => m.group(0)!).toSet();
     if (numbers.isNotEmpty) {
       points.add('הנתונים המספריים (${numbers.take(4).join(', ')}) — ודאו שהועתקו נכון');

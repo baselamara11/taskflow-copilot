@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/demo_data.dart';
@@ -5,9 +7,11 @@ import '../logic/task_filter.dart';
 import '../logic/task_state_machine.dart';
 import '../logic/urgency.dart';
 import '../models/task.dart';
+import '../state/ai_controller.dart';
 import '../state/source_store.dart';
 import '../state/task_store.dart';
 import 'add_task_screen.dart';
+import 'format.dart';
 import 'task_details_screen.dart';
 import 'widgets/task_card.dart';
 
@@ -38,8 +42,10 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _refresh() async {
     final sources = SourceStoreScope.of(context);
     final store = TaskStoreScope.of(context);
+    final ai = AiScope.maybeOf(context);
     await sources.syncAllLinks();
     await store.load();
+    unawaited(ai?.classifyWaiting(again: true)); // in the background, not part of the refresh
   }
 
   Future<bool> _complete(Task task) async {
@@ -67,6 +73,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     final store = TaskStoreScope.of(context);
+    final ai = AiScope.maybeOf(context);
     final now = DateTime.now();
     final all = store.tasks;
     final counters = TaskCounters.of(all, now);
@@ -130,6 +137,7 @@ class _MainScreenState extends State<MainScreen> {
                     onChanged: (f) => setState(() => _filter = f),
                   ),
                   const SizedBox(height: 10),
+                  if (ai != null && ai.classifying > 0) _Classifying(count: ai.classifying),
                   if (all.isEmpty)
                     _EmptyState(
                       onOpenSources: widget.onOpenSources,
@@ -140,16 +148,16 @@ class _MainScreenState extends State<MainScreen> {
                       padding: EdgeInsets.symmetric(vertical: 40),
                       child: Text('אין משימות שמתאימות לסינון', textAlign: TextAlign.center),
                     ),
-                  ..._section(context, null, dated, now),
-                  ..._section(context, 'עבר המועד', overdue, now),
-                  ..._section(context, 'ללא תאריך', undated, now),
+                  ..._section(context, null, dated, now, ai),
+                  ..._section(context, 'עבר המועד', overdue, now, ai),
+                  ..._section(context, 'ללא תאריך', undated, now, ai),
                 ],
               ),
             ),
     );
   }
 
-  List<Widget> _section(BuildContext context, String? title, List<Task> tasks, DateTime now) {
+  List<Widget> _section(BuildContext context, String? title, List<Task> tasks, DateTime now, AiController? ai) {
     if (tasks.isEmpty) return const [];
     return [
       if (title != null)
@@ -165,10 +173,37 @@ class _MainScreenState extends State<MainScreen> {
             direction: t.isOpen ? DismissDirection.horizontal : DismissDirection.none,
             confirmDismiss: (_) => _complete(t),
             background: const _SwipeBackground(),
-            child: TaskCard(task: t, now: now, onTap: () => TaskDetailsScreen.open(context, t.id)),
+            child: TaskCard(
+              task: t,
+              now: now,
+              temporary: ai?.isTemporary(t) ?? false,
+              onTap: () => TaskDetailsScreen.open(context, t.id),
+            ),
           ),
         ),
     ];
+  }
+}
+
+/// Shown while the AI works in the background; the list stays usable.
+class _Classifying extends StatelessWidget {
+  const _Classifying({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('ה-AI מסווג ${tasksLabel(count)}…'),
+          const SizedBox(height: 4),
+          const LinearProgressIndicator(),
+        ],
+      ),
+    );
   }
 }
 

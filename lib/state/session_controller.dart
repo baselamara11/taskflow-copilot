@@ -7,7 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/firestore_repositories.dart';
 import '../data/local_task_repository.dart';
 import '../data/source_repository.dart';
+import '../logic/task_ai.dart';
 import '../services/auth_service.dart';
+import 'ai_controller.dart';
 import 'source_store.dart';
 import 'task_store.dart';
 
@@ -15,7 +17,7 @@ import 'task_store.dart';
 /// signed-in user, device storage for demo mode. It lives above the
 /// Navigator, so every screen (including pushed ones) sees the same stores.
 class SessionController extends ChangeNotifier {
-  SessionController({required this.prefs, this.auth, this.db}) {
+  SessionController({required this.prefs, this.auth, this.db, this.taskAi}) {
     if (prefs.getBool(demoFlag) ?? false) {
       _open(const AppSession.demo());
     }
@@ -40,11 +42,15 @@ class SessionController extends ChangeNotifier {
   final AuthService? auth;
   final FirebaseFirestore? db;
 
+  /// Null when this build has no AI set up.
+  final TaskAi? taskAi;
+
   StreamSubscription<AppSession?>? _sub;
   AppSession? _session;
   AppSession? _failed;
   TaskStore? _tasks;
   SourceStore? _sources;
+  AiController? _ai;
   bool _opening = false;
 
   AppSession? get session => _session;
@@ -53,6 +59,7 @@ class SessionController extends ChangeNotifier {
   AppSession? get failedSession => _failed;
   TaskStore? get tasks => _tasks;
   SourceStore? get sources => _sources;
+  AiController? get ai => _ai;
   bool get isOpening => _opening;
 
   Future<void> enterDemo() async {
@@ -99,8 +106,11 @@ class SessionController extends ChangeNotifier {
     _session = session;
     _tasks = tasks;
     _sources = sources;
+    // Agreement and daily limit belong to the user, also on a shared device.
+    _ai = AiController(prefs: prefs, tasks: tasks, user: session.uid ?? 'demo', ai: taskAi);
     _opening = false;
     notifyListeners();
+    unawaited(_ai!.classifyWaiting(again: true));
   }
 
   void _close() {
@@ -111,8 +121,10 @@ class SessionController extends ChangeNotifier {
   }
 
   void _disposeStores() {
+    _ai?.dispose();
     _tasks?.dispose();
     _sources?.dispose();
+    _ai = null;
     _tasks = null;
     _sources = null;
   }

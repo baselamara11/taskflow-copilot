@@ -7,10 +7,13 @@ import 'status_chip.dart';
 
 /// One task in the S3 list: title, source, time left, status and urgency.
 class TaskCard extends StatelessWidget {
-  const TaskCard({super.key, required this.task, required this.now, this.onTap});
+  const TaskCard({super.key, required this.task, required this.now, this.temporary = false, this.onTap});
 
   final Task task;
   final DateTime now;
+
+  /// Classified by the rules until the AI answers (PRD 9.2).
+  final bool temporary;
   final VoidCallback? onTap;
 
   @override
@@ -57,6 +60,7 @@ class TaskCard extends StatelessWidget {
                                 : Icons.person_outline,
                           ),
                         if (task.needsReview && task.isOpen) const _Tag(text: 'לבדיקה', icon: Icons.help_outline),
+                        if (temporary) const _Tag(text: 'סיווג זמני', icon: Icons.hourglass_top),
                         if (task.deadlineUpdated) const _Tag(text: 'עודכן', icon: Icons.update),
                       ],
                     ),

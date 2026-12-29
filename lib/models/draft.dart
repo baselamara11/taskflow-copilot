@@ -17,6 +17,7 @@ class Draft {
     required this.verifyPoints,
     List<bool>? verified,
     this.approved = false,
+    this.byAi = false,
     DateTime? generatedAt,
   })  : verified = verified ?? List.filled(verifyPoints.length, false),
         generatedAt = generatedAt ?? DateTime.now();
@@ -32,6 +33,9 @@ class Draft {
 
   /// True once the user approved it; until then it shows "טיוטה — טרם אושרה".
   final bool approved;
+
+  /// Written by the language model; otherwise built from a template on the device.
+  final bool byAi;
   final DateTime generatedAt;
 
   Draft copyWith({String? content, List<bool>? verified, bool? approved}) => Draft(
@@ -40,6 +44,7 @@ class Draft {
         verifyPoints: verifyPoints,
         verified: verified ?? this.verified,
         approved: approved ?? this.approved,
+        byAi: byAi,
         generatedAt: generatedAt,
       );
 
@@ -49,6 +54,7 @@ class Draft {
         'verifyPoints': verifyPoints,
         'verified': verified,
         'approved': approved,
+        'byAi': byAi,
         'generatedAt': generatedAt.toUtc().toIso8601String(),
       };
 
@@ -61,6 +67,7 @@ class Draft {
       verifyPoints: points,
       verified: verified.length == points.length ? verified : null,
       approved: j['approved'] as bool? ?? false,
+      byAi: j['byAi'] as bool? ?? false,
       generatedAt: DateTime.tryParse(j['generatedAt'] as String? ?? ''),
     );
   }

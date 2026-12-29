@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../logic/draft_generator.dart';
 import '../logic/task_state_machine.dart';
 import '../models/task.dart';
+import '../state/ai_controller.dart';
 import '../state/task_store.dart';
 import 'draft_screen.dart';
 import 'format.dart';
@@ -116,6 +116,8 @@ class _ClassificationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final category = task.category;
+    final ai = AiScope.maybeOf(context);
+    final temporary = ai?.isTemporary(task) ?? false;
     return Card(
       color: theme.colorScheme.surfaceContainerLow,
       child: Padding(
@@ -148,11 +150,22 @@ class _ClassificationCard extends StatelessWidget {
             Wrap(spacing: 6, runSpacing: 4, children: [
               if (task.needsReview)
                 const Chip(avatar: Icon(Icons.help_outline, size: 16), label: Text('לבדיקה')),
-              if (task.ruleBased && !task.userOverride)
-                const Chip(avatar: Icon(Icons.rule, size: 16), label: Text('סיווג לפי כללים')),
               if (task.userOverride)
-                const Chip(avatar: Icon(Icons.person_outline, size: 16), label: Text('נקבע על ידך')),
+                const Chip(avatar: Icon(Icons.person_outline, size: 16), label: Text('נקבע על ידך'))
+              else if (temporary)
+                const Chip(avatar: Icon(Icons.hourglass_top, size: 16), label: Text('סיווג זמני'))
+              else if (task.ruleBased)
+                const Chip(avatar: Icon(Icons.rule, size: 16), label: Text('סיווג לפי כללים'))
+              else if (task.confidence != null)
+                const Chip(avatar: Icon(Icons.auto_awesome, size: 16), label: Text('סווג עם AI')),
             ]),
+            if (temporary)
+              Text(
+                ai!.classifying > 0
+                    ? 'ה-AI בודק את הסיווג עכשיו…'
+                    : 'הסיווג נעשה לפי כללים, כי ה-AI לא ענה. ננסה שוב בסנכרון הבא: משכו למטה במסך המשימות.',
+                style: theme.textTheme.bodySmall,
+              ),
             const SizedBox(height: 4),
             OutlinedButton.icon(
               key: const Key('changeCategory'),
@@ -218,7 +231,7 @@ class _EstimatesCard extends StatelessWidget {
   static String _hours(double h) => h == h.roundToDouble() ? h.toInt().toString() : h.toStringAsFixed(1);
 }
 
-/// "הכן טיוטה" / "פתח טיוטה" (FR-11). The button locks while generating.
+/// "הכן טיוטה" / "פתח טיוטה" (FR-11). S5 prepares the output when there is none yet.
 class _PrepAction extends StatefulWidget {
   const _PrepAction({required this.task});
 
@@ -229,20 +242,12 @@ class _PrepAction extends StatefulWidget {
 }
 
 class _PrepActionState extends State<_PrepAction> {
-  bool _busy = false;
+  bool _opened = false; // a double tap sends one request only (PRD 9.2)
 
-  Future<void> _prepare() async {
-    final store = TaskStoreScope.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    try {
-      await store.generateDraft(widget.task.id, DraftGenerator.defaultKind(widget.task));
-      if (mounted) await DraftScreen.open(context, widget.task.id);
-    } on DraftGenerationException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  Future<void> _open() async {
+    setState(() => _opened = true);
+    await DraftScreen.open(context, widget.task.id);
+    if (mounted) setState(() => _opened = false);
   }
 
   @override
@@ -250,10 +255,8 @@ class _PrepActionState extends State<_PrepAction> {
     final hasDraft = widget.task.draft != null;
     return FilledButton.tonalIcon(
       key: const Key('prepare'),
-      onPressed: _busy ? null : (hasDraft ? () => DraftScreen.open(context, widget.task.id) : _prepare),
-      icon: _busy
-          ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-          : Icon(hasDraft ? Icons.description_outlined : Icons.auto_awesome),
+      onPressed: _opened ? null : _open,
+      icon: Icon(hasDraft ? Icons.description_outlined : Icons.auto_awesome),
       label: Text(hasDraft ? 'פתח טיוטה (${widget.task.draft!.kind.label})' : 'הכן טיוטה'),
       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
     );

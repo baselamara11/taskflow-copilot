@@ -32,6 +32,14 @@ void main() {
       expect(() => DraftGenerator.build(assignment, DraftKind.draft), throwsA(isA<DraftGenerationException>()));
     });
 
+    test('an exam at home is academic work too', () {
+      for (final title in ['מבחן בית בתורת המשחקים', 'הגשת הבחינה המסכמת', 'בוחן 2', 'Take-home exam']) {
+        expect(DraftGenerator.isAcademic(newTask(title, 'שלוש שאלות פתוחות')), isTrue, reason: title);
+      }
+      expect(DraftGenerator.isAcademic(newTask('בדיקת האתר מבחינה משפטית', 'Send an example')), isFalse);
+      expect(DraftGenerator.defaultKind(newTask('Email about the exam', 'Ask for another date')), DraftKind.draft);
+    });
+
     test('a message task gets a written draft', () {
       expect(DraftGenerator.defaultKind(email), DraftKind.draft);
       final d = DraftGenerator.build(email, DraftKind.draft);
@@ -148,6 +156,8 @@ void main() {
 
     await tester.scrollUntilVisible(find.byKey(const Key('approveDraft')), 200,
         scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.byKey(const Key('approveDraft')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('approveDraft')));
     await tester.pumpAndSettle();
     expect(store.byId(assignment.id)!.status, TaskStatus.awaitingApproval);

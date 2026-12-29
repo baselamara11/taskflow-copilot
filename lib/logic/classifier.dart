@@ -13,6 +13,30 @@ class ClassificationResult {
     required this.needsReview,
   });
 
+  /// Applies the limits that hold whoever classified the task: without a
+  /// description at most 0.55 sure (PRD 9.2), below 0.6 "manual" and "to check"
+  /// (FR-10), and a reason of up to 20 words (FR-8).
+  factory ClassificationResult.checked({
+    required TaskCategory category,
+    required int complexity,
+    required double estimatedHours,
+    required double confidence,
+    required String reason,
+    required bool hasDescription,
+  }) {
+    final limit = hasDescription ? 1.0 : RuleBasedClassifier.titleOnlyConfidence;
+    final sure = (min(confidence, limit) * 100).round() / 100; // compared as it is shown
+    final unsure = sure < RuleBasedClassifier.reviewThreshold;
+    return ClassificationResult(
+      category: unsure ? TaskCategory.manual : category,
+      complexity: complexity,
+      estimatedHours: estimatedHours,
+      confidence: sure,
+      reason: RuleBasedClassifier.limitWords(reason, 20),
+      needsReview: unsure,
+    );
+  }
+
   final TaskCategory category;
   final int complexity;
   final double estimatedHours;
@@ -21,8 +45,8 @@ class ClassificationResult {
   final bool needsReview;
 }
 
-/// Anything that can classify a task. Sprint 1 uses [RuleBasedClassifier];
-/// the language-model classifier (behind Cloud Functions) plugs in here later.
+/// Classifies a task at once, on the device. The language model needs time and a
+/// connection, so it comes after this and refines the result (see TaskAi).
 abstract class TaskClassifier {
   ClassificationResult classify(String title, String description);
 }
@@ -42,6 +66,7 @@ class RuleBasedClassifier implements TaskClassifier {
   const RuleBasedClassifier();
 
   static const double reviewThreshold = 0.6;
+  static const double titleOnlyConfidence = 0.55;
 
   static const TaskCategory _p = TaskCategory.preparable;
   static const TaskCategory _m = TaskCategory.manual;
@@ -72,7 +97,7 @@ class RuleBasedClassifier implements TaskClassifier {
   ClassificationResult classify(String title, String description) {
     final t = title.toLowerCase();
     final d = description.toLowerCase();
-    final hasDescription = d.trim().length >= 10;
+    final described = hasDescription(description);
 
     var prepScore = 0, manualScore = 0;
     final prepHits = <String>[], manualHits = <String>[];
@@ -116,10 +141,10 @@ class RuleBasedClassifier implements TaskClassifier {
 
     final preparable = prepScore > manualScore;
     final margin = (prepScore - manualScore).abs();
-    var confidence = 0.55 + 0.1 * min(margin, 3) + (hasDescription ? 0.1 : 0);
+    var confidence = 0.55 + 0.1 * min(margin, 3) + (described ? 0.1 : 0);
     // PRD 9.2: a task without a description is classified by its title only,
     // with low confidence -> always below the 0.6 threshold.
-    if (!hasDescription) confidence = min(confidence, 0.55);
+    if (!described) confidence = min(confidence, titleOnlyConfidence);
     confidence = (confidence.clamp(0.0, 0.95) * 100).round() / 100;
 
     // FR-10: below 0.6 -> "לבדיקה" and manual.
@@ -138,9 +163,12 @@ class RuleBasedClassifier implements TaskClassifier {
       estimatedHours: hours,
       confidence: confidence,
       reason: limitWords(reason, 20),
-      needsReview: lowConfidence || !hasDescription,
+      needsReview: lowConfidence || !described,
     );
   }
+
+  /// Whether there is enough text besides the title to classify by.
+  static bool hasDescription(String description) => description.trim().length >= 10;
 
   /// FR-8: the reason is at most [maxWords] words.
   static String limitWords(String text, int maxWords) {
