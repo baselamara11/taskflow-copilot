@@ -90,7 +90,7 @@ TaskFlow Co-Pilot · Sprint 01 · 14.12.2026
 
 1. מחבר / טופס יוצר Task במצב "זוהה" ← TaskStore.addTask.
 2. TaskStore שומר בזיכרון ובאחסון ← מודיע למסכים.
-3. פעולת משתמש ← TaskStore.changeStatus ← TaskStateMachine.transition ← שמירה, או חריגה.
+3. פעולת משתמש ← שינוי סטטוס (TaskStore.changeStatus) ← בדיקת המעבר (TaskStateMachine.transition) ← שמירה, או חריגה.
 
 ### רכיבי המסך
 
