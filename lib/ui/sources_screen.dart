@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -8,6 +9,7 @@ import '../data/demo_data.dart';
 import '../logic/ics_parser.dart';
 import '../logic/task_merger.dart';
 import '../models/source.dart';
+import '../state/ai_controller.dart';
 import '../state/source_store.dart';
 import 'format.dart';
 
@@ -27,8 +29,10 @@ class _SourcesScreenState extends State<SourcesScreen> {
   Future<void> _run(Future<MergeResult> Function() action) async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final ai = AiScope.maybeOf(context);
     try {
       final result = await action();
+      unawaited(ai?.classifyWaiting(again: true));
       messenger.showSnackBar(SnackBar(content: Text('הייבוא הושלם: ${result.summary}')));
     } on IcsFormatException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));

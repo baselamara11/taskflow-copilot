@@ -31,7 +31,26 @@ void main() {
       expect(r.confidence, greaterThanOrEqualTo(0.6));
       expect(r.needsReview, isFalse);
       expect(r.complexity, 4);
-      expect(r.estimatedHours, 8);
+      expect(r.estimatedHours, 6, reason: 'the example of PRD 8.1: complexity 4 is 6 hours of work');
+    });
+
+    test('FR-9: the first known word of the title decides the hours, not what the task is about', () {
+      const long = 'שורה ארוכה עם הסבר נוסף. ';
+      for (final (title, description, complexity, hours) in [
+        ('מייל למרצה — בקשת הארכה', 'לשלוח מייל עם בקשה להארכה במטלה 4', 1, 1),
+        ('פגישת הנחיה עם המרצה', 'פגישה בזום על התקדמות הפרויקט', 1, 1),
+        ('מייל על הפרויקט', '', 1, 1),
+        ('הכנה לבוחן אמצע', 'בוחן בכיתה על פרקים 1-4', 3, 3),
+        ('דוח מעבדה בפיזיקה', '', 4, 6),
+        ('עבודה סמינריונית — הצעת מחקר', '', 5, 10),
+        ('תור לרופא שיניים', 'להביא צילומים מהטיפול הקודם', 2, 2),
+        ('עדכון קורות חיים', 'להוסיף את שני הפרויקטים האחרונים', 2, 2),
+        ('מייל ללקוח', long * 13, 2, 2), // over 300 characters: one level more
+        ('פרויקט גמר', long * 13, 5, 10), // 5 is the highest level
+      ]) {
+        final r = c.classify(title, description);
+        expect((r.complexity, r.estimatedHours), (complexity, hours.toDouble()), reason: title);
+      }
     });
 
     test('exam / quiz / meeting -> manual', () {

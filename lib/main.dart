@@ -5,7 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'firebase_options.dart';
+import 'logic/task_ai.dart';
 import 'services/auth_service.dart';
+import 'services/gemini.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,6 +15,7 @@ Future<void> main() async {
 
   AuthService? auth;
   FirebaseFirestore? db;
+  TaskAi? taskAi;
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
     db = FirebaseFirestore.instance
@@ -22,10 +25,11 @@ Future<void> main() async {
         webPersistentTabManager: WebPersistentMultipleTabManager(),
       );
     auth = AuthService(db: db);
+    taskAi = Gemini.connect();
   } catch (e) {
     // Firebase not configured or unreachable: the app still runs in demo mode.
     debugPrint('Firebase unavailable, demo mode only: $e');
   }
 
-  runApp(TaskFlowApp(prefs: prefs, auth: auth, db: db));
+  runApp(TaskFlowApp(prefs: prefs, auth: auth, db: db, taskAi: taskAi));
 }

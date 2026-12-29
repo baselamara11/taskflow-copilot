@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same blue as brandColor in lib/ui/theme.dart -->
+    <color name="ic_launcher_background">#2F5BD3</color>
+</resources>

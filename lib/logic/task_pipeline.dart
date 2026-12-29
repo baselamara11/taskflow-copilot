@@ -13,21 +13,29 @@ class TaskPipeline {
   /// Returns the processed task, or the same instance when there is nothing to do.
   Task process(Task task) {
     if (task.status != TaskStatus.detected) return task;
+    if (task.userOverride) return _moveOn(task);
+    final result = classifier.classify(task.title, task.description);
+    return _moveOn(_classified(task, result, byRules: classifier is RuleBasedClassifier));
+  }
 
-    var next = task;
-    if (!task.userOverride) {
-      final r = classifier.classify(task.title, task.description);
-      next = task.copyWith(
+  /// Replaces the classification by the rules with the AI's: back to "detected"
+  /// (the re-classification arrow of PRD 9.3), and on from there as usual.
+  Task reclassify(Task task, ClassificationResult result) {
+    final detected = TaskStateMachine.transition(task.copyWith(draft: null), TaskStatus.detected);
+    return _moveOn(_classified(detected, result, byRules: false));
+  }
+
+  static Task _classified(Task task, ClassificationResult r, {required bool byRules}) => task.copyWith(
         category: r.category,
         complexity: r.complexity,
         estimatedHours: r.estimatedHours,
         confidence: r.confidence,
         reason: r.reason,
         needsReview: r.needsReview,
-        ruleBased: classifier is RuleBasedClassifier,
+        ruleBased: byRules,
       );
-    }
 
+  static Task _moveOn(Task next) {
     // Manual (or low confidence, already folded into the category) -> "manual required".
     if (next.category != TaskCategory.preparable) {
       return TaskStateMachine.transition(next, TaskStatus.manualRequired);

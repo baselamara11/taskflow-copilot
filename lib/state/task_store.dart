@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../data/task_repository.dart';
+import '../logic/classifier.dart';
 import '../logic/draft_generator.dart';
 import '../logic/task_pipeline.dart';
 import '../logic/task_state_machine.dart';
@@ -17,6 +18,9 @@ class TaskStore extends ChangeNotifier {
   final TaskPipeline _pipeline;
 
   final Map<String, Task> _tasks = {};
+
+  /// Prep outputs being written right now, by task id.
+  final Map<String, Future<Task>> _generating = {};
   bool _loading = false;
 
   bool get isLoading => _loading;
@@ -57,6 +61,25 @@ class TaskStore extends ChangeNotifier {
     await _repository.saveTasks(processed);
   }
 
+  /// Replaces the rules' classification of the tasks in [sent] with the AI's
+  /// [results] (by task id). A task that changed after it was sent keeps what it
+  /// has: what the user does always wins (FR-14).
+  Future<void> applyClassification(List<Task> sent, Map<String, ClassificationResult> results) async {
+    final changed = <Task>[];
+    for (final task in sent) {
+      final result = results[task.id];
+      final current = _tasks[task.id];
+      if (result == null || current == null || !current.updatedAt.isAtSameMomentAs(task.updatedAt)) continue;
+      changed.add(_pipeline.reclassify(current, result));
+    }
+    if (changed.isEmpty) return;
+    for (final t in changed) {
+      _tasks[t.id] = t;
+    }
+    notifyListeners();
+    await _repository.saveTasks(changed);
+  }
+
   /// FR-14: one-tap change of the classification. The user's choice always
   /// wins and is never replaced by the next sync.
   Future<Task> setCategory(String id, TaskCategory category) async {
@@ -83,11 +106,20 @@ class TaskStore extends ChangeNotifier {
 
   /// Creates or regenerates the prep output of [kind]. From "awaiting approval"
   /// this is the "regenerate" arrow back to "draft ready" (PRD 9.3).
-  Future<Task> generateDraft(String id, DraftKind kind, {DraftGenerator generator = const DraftGenerator()}) async {
+  ///
+  /// One request at a time for each task: a second call gets the first one's result (PRD 9.2).
+  Future<Task> generateDraft(String id, DraftKind kind, {DraftGenerator generator = const DraftGenerator()}) =>
+      _generating[id] ??= _generateDraft(id, kind, generator).whenComplete(() {
+        _generating.remove(id);
+      });
+
+  Future<Task> _generateDraft(String id, DraftKind kind, DraftGenerator generator) async {
     final task = _tasks[id];
     if (task == null) throw StateError('Unknown task $id');
     final draft = await generator.generate(task, kind);
-    final current = _tasks[id]!; // may have changed while generating
+    final current = _tasks[id];
+    // Deleted, closed or classified differently while it was being written: the user's decision stays.
+    if (current == null || !current.isOpen || current.category != task.category) return current ?? task;
     var next = current.copyWith(draft: draft);
     if (current.status != TaskStatus.draftReady) {
       next = TaskStateMachine.transition(next, TaskStatus.draftReady);

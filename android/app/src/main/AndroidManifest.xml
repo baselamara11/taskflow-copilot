@@ -2,7 +2,7 @@
     <!-- Calendar subscription links and cloud sync -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="taskflow_copilot"
+        android:label="TaskFlow Co-Pilot"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
