@@ -49,7 +49,8 @@ class RuleBasedClassifier implements TaskClassifier {
   static const List<_Rule> _rules = [
     // Can be prepared in advance: written work, summaries, messages.
     _Rule('פרויקט', _p, 5), _Rule('סמינריונ', _p, 5), _Rule('project', _p, 5),
-    _Rule('מטלה', _p, 4), _Rule('מטלת', _p, 4), _Rule('עבודה', _p, 4), _Rule('דוח', _p, 4), _Rule('דו"ח', _p, 4),
+    _Rule('מטלה', _p, 4), _Rule('מטלת', _p, 4), _Rule('עבודה', _p, 4), _Rule('עבודה סמינריונ', _p, 5),
+    _Rule('דוח', _p, 4), _Rule('דו"ח', _p, 4),
     _Rule('הצעת', _p, 4), _Rule('מצגת', _p, 3), _Rule('assignment', _p, 4), _Rule('report', _p, 4),
     _Rule('proposal', _p, 4), _Rule('slides', _p, 3), _Rule('presentation', _p, 3),
     _Rule('תרגיל', _p, 3), _Rule('סיכום', _p, 3), _Rule('מאמר', _p, 3), _Rule('מסמך', _p, 3),
@@ -64,8 +65,8 @@ class RuleBasedClassifier implements TaskClassifier {
     _Rule('לקרוא', _m, 2), _Rule('קריאה', _m, 2), _Rule('reading', _m, 2),
   ];
 
-  /// Hours per complexity level (FR-9 estimate).
-  static const Map<int, double> hoursFor = {1: 1, 2: 2, 3: 4, 4: 8, 5: 15};
+  /// Hours per complexity level (FR-9 estimate). Level 4 is the example of PRD 8.1.
+  static const Map<int, double> hoursFor = {1: 1, 2: 2, 3: 3, 4: 6, 5: 10};
 
   @override
   ClassificationResult classify(String title, String description) {
@@ -73,10 +74,13 @@ class RuleBasedClassifier implements TaskClassifier {
     final d = description.toLowerCase();
     final hasDescription = d.trim().length >= 10;
 
-    var prepScore = 0, manualScore = 0, complexity = 0;
+    var prepScore = 0, manualScore = 0;
     final prepHits = <String>[], manualHits = <String>[];
+    _Rule? kind;
+    var kindAt = t.length;
     for (final r in _rules) {
-      final inTitle = t.contains(r.stem);
+      final at = t.indexOf(r.stem);
+      final inTitle = at >= 0;
       final inDesc = d.contains(r.stem);
       if (!inTitle && !inDesc) continue;
       final weight = (inTitle ? 2 : 0) + (inDesc ? 1 : 0);
@@ -87,10 +91,15 @@ class RuleBasedClassifier implements TaskClassifier {
         manualScore += weight;
         manualHits.add(r.stem);
       }
-      complexity = max(complexity, r.complexity);
+      if (inTitle && (at < kindAt || (at == kindAt && r.stem.length > kind!.stem.length))) {
+        kind = r;
+        kindAt = at;
+      }
     }
 
-    if (complexity == 0) complexity = 3;
+    // The first known word of the title says what the task is: an email about an
+    // assignment is still an email. Without one it is most likely a small errand.
+    var complexity = kind?.complexity ?? 2;
     if (description.length > 300) complexity = min(5, complexity + 1);
     final hours = hoursFor[complexity]!;
 
