@@ -16,3 +16,33 @@ String timeLeftLabel(DateTime? deadline, DateTime now) {
   if (diff.inHours >= 1) return 'עוד ${diff.inHours} שעות';
   return 'עוד ${diff.inMinutes.clamp(1, 59)} דקות';
 }
+
+const List<String> _dayNames = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+
+/// "ראשון" … "שבת".
+String dayName(DateTime date) => _dayNames[date.weekday % 7];
+
+/// "א׳" … "ש׳".
+String dayLetter(DateTime date) => '${'אבגדהוש'[date.weekday % 7]}׳';
+
+/// "28.12".
+String shortDate(DateTime date) => '${date.day}.${date.month}';
+
+final DateFormat _timeFormat = DateFormat('HH:mm');
+
+/// "23:59", in the device's current time zone.
+String timeOfDay(DateTime deadline) => _timeFormat.format(deadline.toLocal());
+
+/// The hours are an estimate (FR-9): "כשעת עבודה", "כשעתיים עבודה", "כ-4 שעות עבודה".
+String workLabel(double hours) => switch (hours) {
+      1.0 => 'כשעת עבודה',
+      2.0 => 'כשעתיים עבודה',
+      _ => 'כ-${hours.toStringAsFixed(hours % 1 == 0 ? 0 : 1)} שעות עבודה',
+    };
+
+/// "אין משימות", "משימה אחת", "3 משימות".
+String tasksLabel(int count) => switch (count) {
+      0 => 'אין משימות',
+      1 => 'משימה אחת',
+      _ => '$count משימות',
+    };
