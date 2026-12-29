@@ -89,7 +89,7 @@ class _Tag extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 14),
         const SizedBox(width: 4),
-        Text(text, style: const TextStyle(fontSize: 12)),
+        Flexible(child: Text(text, style: const TextStyle(fontSize: 12))), // wraps when the text is enlarged (NFR-9)
       ]),
     );
   }
@@ -110,8 +110,8 @@ class _UrgencyBadge extends StatelessWidget {
     return Semantics(
       label: 'ציון דחיפות $score',
       child: Container(
-        width: 48,
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        constraints: const BoxConstraints(minWidth: 48), // grows when the text is enlarged (NFR-9)
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(10),

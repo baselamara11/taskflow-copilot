@@ -32,9 +32,12 @@ class StatusChip extends StatelessWidget {
         children: [
           Icon(style.icon, size: 14, color: style.color),
           const SizedBox(width: 4),
-          Text(
-            status.label,
-            style: TextStyle(fontSize: 12, color: style.color, fontWeight: FontWeight.w600),
+          // Wraps to a second line when large text does not fit (PRD 12.1).
+          Flexible(
+            child: Text(
+              status.label,
+              style: TextStyle(fontSize: 12, color: style.color, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taskflow_copilot/data/local_task_repository.dart';
@@ -170,6 +171,17 @@ void main() {
       expect(find.text('עבר המועד (1)'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('ללא תאריך (1)'), 300, scrollable: list);
       expect(find.text('ללא תאריך (1)'), findsOneWidget);
+    });
+
+    testWidgets('NFR-9: with text at 200% the word in the urgency box is not broken in two', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: SizedBox(width: 360, child: TaskCard(task: task('a'), now: now))),
+      ));
+      final word = tester.renderObject<RenderParagraph>(find.text('דחיפות'));
+      expect(word.size.width, greaterThanOrEqualTo(word.getMaxIntrinsicWidth(double.infinity)));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('swipe marks a manual task as done', (tester) async {
