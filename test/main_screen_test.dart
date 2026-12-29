@@ -64,9 +64,22 @@ void main() {
 
     test('US-3: the task with score 80 is listed before the one with 35', () {
       final low = task('low', hours: 6, complexity: 4, status: TaskStatus.draftReady); // 35
-      final high = task('high', hours: 8, complexity: 5, left: const Duration(hours: 12)); // 80
+      final high = task('high', hours: 8, complexity: 4, left: const Duration(hours: 24)); // 80
       expect(Urgency.score(high, now), 80);
       expect(Urgency.sort([low, high], now).map((t) => t.id), ['high', 'low']);
+    });
+
+    test('a short task gets more urgent in its last 48 hours', () {
+      Task email(double hoursLeft) => task('email', hours: 1, complexity: 1, status: TaskStatus.draftReady,
+          left: Duration(minutes: (hoursLeft * 60).round()));
+      // 48, 24, 6 and 2 hours before are the reminder levels of a simple task (PRD 8.2).
+      expect([72, 48, 24, 6, 2].map((h) => Urgency.score(email(h.toDouble()), now)), [13, 14, 40, 66, 90]);
+      expect(Urgency.score(email(-24), now), 100, reason: 'overdue');
+
+      final project = task('project', hours: 10, complexity: 5, left: const Duration(days: 7), status: TaskStatus.draftReady);
+      final assignment = task('assignment', hours: 6, complexity: 4, left: const Duration(hours: 24), status: TaskStatus.draftReady);
+      expect(Urgency.sort([project, email(6)], now).first.id, 'email', reason: 'tonight comes before next week');
+      expect(Urgency.sort([email(23), assignment], now).first.id, 'assignment', reason: 'due together: more work comes first');
     });
   });
 
